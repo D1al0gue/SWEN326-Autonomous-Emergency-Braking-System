@@ -3,6 +3,8 @@ package ecu;
 import simulator.sensors.LidarSensorData;
 import simulator.sensors.WheelSensorData;
 
+import java.util.List;
+
 public class ECU {
     // Safety parameters (ISO 26262 compliant thresholds)
 
@@ -18,6 +20,15 @@ public class ECU {
 
     private boolean emergencyBrakeEngaged = false;
 
+    private List<WheelSensorData> wheelSpeed;
+    private List<LidarSensorData> lidarData;
+    private Boolean isDry = false;
+
+    private double averageRPM;
+    private double averageDistance;
+    private double averageRelativeSpeed;
+
+
     /**
      * Takes in information from the sensors and calculates if a collision is imminent and the deceleration
      * required to avoid the object.
@@ -30,19 +41,68 @@ public class ECU {
      * @param wheelData the data from the wheel speed sensors, used to calculate vehicle speed
      * @param isDry the conditions of the road, affects the maximum deceleration of the vehicle. Obviously a massive simplification from the real world
      */
-    public void aebsCompute(LidarSensorData lidarData, WheelSensorData wheelData, Boolean isDry) {
+    public void computeAEBS(List<LidarSensorData> lidarData, List<WheelSensorData> wheelData, Boolean isDry) {
 
         // Calculating vehicle dynamics
-        double vehicleSpeed = calculateVehicleSpeed(wheelData);
-        double ttc = calculateTimeToCollision(lidarData);
+        if (wheelData == null || lidarData == null || wheelData.isEmpty() || lidarData.isEmpty()) {
+            System.out.println("Something is empty");
+            return;
+        }
+
+        // Calculating average values
+        this.averageRPM = calculateAverageRPM(wheelData);
+        this.averageDistance = calculateAverageDistance(lidarData);
+        this.averageRelativeSpeed = calculateAverageRelativeSpeed(lidarData);
+
+        double vehicleSpeed = calculateVehicleSpeed();
+        double ttc = calculateTimeToCollision();
+        if (ttc < 0) System.out.println("Error in TTC calculation, TTC < 0. TTC: " + ttc);
 
         // Collision avoidance logic
         if(ttc < 2 && !emergencyBrakeEngaged) { // TTC is less than 2 seconds, collision is imminent
             double requiredDeceleration = calculateRequiredDeceleration(vehicleSpeed, ttc);
             double maxDecel = isDry ? MAX_DECEL_DRY : MAX_DECEL_WET;
-
+            System.out.printf("Collision imminent, TTC: %f\n, Required deceleration: %f, Distance: %f, Relative Speed: %f\n", ttc, requiredDeceleration, averageDistance, averageRelativeSpeed);
             applyEmergencyBrake(Math.min(requiredDeceleration, maxDecel)); // If the required deceleration is less than the max, use that instead
+        } else {
+            System.out.printf("No collision imminent, TTC: %f, Distance: %f, Relative Speed: %f\n", ttc, averageDistance, averageRelativeSpeed);
         }
+    }
+
+    /**
+     * Helper method to calculate average RPM from all wheel-speed sensors
+     * @param wheelData the readings from all sensors
+     * @return the average RPM
+     */
+    private double calculateAverageRPM(List<WheelSensorData> wheelData) {
+        return wheelData.stream()
+                .mapToInt(WheelSensorData::rpm)
+                .average()
+                .orElse(0.0);
+    }
+
+    /**
+     * Helper method to calculate average distance from vehicle to detected object
+     * @param lidarData the readings from all LiDAR sensors
+     * @return the average distance
+     */
+    private double calculateAverageDistance(List<LidarSensorData> lidarData) {
+        return lidarData.stream()
+                .mapToInt(LidarSensorData::distance)
+                .average()
+                .orElse(0.0);
+    }
+
+    /**
+     * Helper method to calculate average relative speed between vehicle and detected object
+     * @param lidarData the readings from all LiDAR sensors
+     * @return the average relative speed
+     */
+    private double calculateAverageRelativeSpeed(List<LidarSensorData> lidarData) {
+        return lidarData.stream()
+                .mapToInt(LidarSensorData::speed)
+                .average()
+                .orElse(0.0);
     }
 
     /**
@@ -52,33 +112,25 @@ public class ECU {
      * The wheel diameter used in the calculations is based off the most
      * common size of car tyre
      *
-     * @param wheelData are the readings from the wheel speed sensors
      * @return the vehicle speed in m/s
      */
-    private double calculateVehicleSpeed(WheelSensorData wheelData) {
-
-        double rpm = wheelData.rpm();
+    private double calculateVehicleSpeed() {
         double wheelCircumference = Math.PI * WHEEL_DIAM;
 
         // Calculates the vehicle speed in m/s
-        return (rpm * wheelCircumference) / 60;
+        return (averageRPM * wheelCircumference) / 60;
     }
 
     /**
      * Calculates the time to collision between the detected object and the vehicle
      *
-     * @param obstacle the object that has been detected by the LiDAR system
      * @return the ttc measured in seconds. If the objects aren't going to collide, return positive infinity
      */
-    private double calculateTimeToCollision(LidarSensorData obstacle) {
-
-        // Getting the data of the obstacle
-        double relativeSpeed = obstacle.speed();
-        double distance = obstacle.distance();
+    private double calculateTimeToCollision() {
 
         // If relative speed is positive, the objects will never collide
         // If relative speed is negative, time to collision can be calculated
-        return relativeSpeed > 0 ? Double.POSITIVE_INFINITY : distance / relativeSpeed;
+        return averageRelativeSpeed > 0 ? Double.POSITIVE_INFINITY : -1 * (averageDistance / averageRelativeSpeed);
     }
 
     /**
@@ -98,6 +150,39 @@ public class ECU {
      */
     private double calculateRequiredDeceleration(double currentSpeed, double ttc) {
         return -currentSpeed / ttc;
+    }
+
+    public List<LidarSensorData> getLidarData() {
+        return lidarData;
+    }
+
+    public void setLidarData(List<LidarSensorData> lidarData) {
+        this.lidarData = lidarData;
+        computeAEBS(lidarData, wheelSpeed, isDry);
+    }
+
+    public List<WheelSensorData> getWheelSpeed() {
+        return wheelSpeed;
+    }
+
+    public void setWheelSpeed(List<WheelSensorData> wheelSpeed) {
+        this.wheelSpeed = wheelSpeed;
+    }
+
+    public void setIsDry(Boolean isDry) {
+        this.isDry = isDry;
+    }
+
+    public double getAverageRPM() {
+        return averageRPM;
+    }
+
+    public double getAverageDistance() {
+        return averageDistance;
+    }
+
+    public double getAverageRelativeSpeed() {
+        return averageRelativeSpeed;
     }
 
 
