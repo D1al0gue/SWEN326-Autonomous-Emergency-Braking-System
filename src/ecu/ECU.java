@@ -16,7 +16,7 @@ public class ECU {
     /* 205 is the width of the tyre in mm, 55 is the height but specified as the
     /* percentage of the width, i.e. the height is 55% of the width (112.75 mm).
     */
-    private static final double WHEEL_DIAM = 406.4 + 112.75;
+    private static final double WHEEL_DIAM = (406.4 + 112.75) / 1000; // divide by 1000 to get diameter in meters
 
     private boolean emergencyBrakeEngaged = false;
 
@@ -43,29 +43,27 @@ public class ECU {
      */
     public void computeAEBS(List<LidarSensorData> lidarData, List<WheelSensorData> wheelData, Boolean isDry) {
 
-        // Calculating vehicle dynamics
-        if (wheelData == null || lidarData == null || wheelData.isEmpty() || lidarData.isEmpty()) {
-            System.out.println("Something is empty");
-            return;
-        }
-
         // Calculating average values
         this.averageRPM = calculateAverageRPM(wheelData);
         this.averageDistance = calculateAverageDistance(lidarData);
         this.averageRelativeSpeed = calculateAverageRelativeSpeed(lidarData);
 
         double vehicleSpeed = calculateVehicleSpeed();
+
+        double objectSpeed = vehicleSpeed + averageRelativeSpeed;
         double ttc = calculateTimeToCollision();
         if (ttc < 0) System.out.println("Error in TTC calculation, TTC < 0. TTC: " + ttc);
 
+        int ttcThreshold = isDry ? 2 : 5; // Changes TTC threshold depending on if it is wet or dry. As wet conditions have a lower maximum braking force, the threshold should be higher to allow to vehicle to stop in tim
+
         // Collision avoidance logic
-        if(ttc < 2 && !emergencyBrakeEngaged) { // TTC is less than 2 seconds, collision is imminent
+        if(ttc < ttcThreshold) { // TTC is less than 2 seconds, collision is imminent
             double requiredDeceleration = calculateRequiredDeceleration(vehicleSpeed, ttc);
             double maxDecel = isDry ? MAX_DECEL_DRY : MAX_DECEL_WET;
-            System.out.printf("Collision imminent, TTC: %f\n, Required deceleration: %f, Distance: %f, Relative Speed: %f\n", ttc, requiredDeceleration, averageDistance, averageRelativeSpeed);
+            System.out.printf("Collision imminent, TTC: %.2fs, Required deceleration: %.2fm/s^2, Distance: %.2fm, Relative Speed: %.2fkm/h, Vehicle Speed: %.2fkm/h, Object Speed: %.2fkm/h\n", ttc, requiredDeceleration, averageDistance, averageRelativeSpeed, vehicleSpeed, objectSpeed);
             applyEmergencyBrake(Math.min(requiredDeceleration, maxDecel)); // If the required deceleration is less than the max, use that instead
         } else {
-            System.out.printf("No collision imminent, TTC: %f, Distance: %f, Relative Speed: %f\n", ttc, averageDistance, averageRelativeSpeed);
+            System.out.printf("No collision imminent, TTC: %.2f, Distance: %.2fm, Relative Speed: %.2fkm/h, Vehicle Speed: %.2fkm/h, Object Speed: %.2fkm/h\n", ttc, averageDistance, averageRelativeSpeed, vehicleSpeed, objectSpeed);
         }
     }
 
@@ -112,13 +110,11 @@ public class ECU {
      * The wheel diameter used in the calculations is based off the most
      * common size of car tyre
      *
-     * @return the vehicle speed in m/s
+     * @return the vehicle speed in km/h
      */
     private double calculateVehicleSpeed() {
-        double wheelCircumference = Math.PI * WHEEL_DIAM;
-
-        // Calculates the vehicle speed in m/s
-        return (averageRPM * wheelCircumference) / 60;
+        // Calculates the vehicle speed in km/h
+        return averageRPM * Math.PI * WHEEL_DIAM * 0.06;
     }
 
     /**
@@ -128,9 +124,16 @@ public class ECU {
      */
     private double calculateTimeToCollision() {
 
+        if (averageRelativeSpeed == 0) {
+            // No collision will ever occur
+            return Double.POSITIVE_INFINITY;
+        }
+
         // If relative speed is positive, the objects will never collide
         // If relative speed is negative, time to collision can be calculated
-        return averageRelativeSpeed > 0 ? Double.POSITIVE_INFINITY : -1 * (averageDistance / averageRelativeSpeed);
+        return averageRelativeSpeed > 0
+                ? Double.POSITIVE_INFINITY
+                : -1 * (averageDistance / averageRelativeSpeed);
     }
 
     /**
