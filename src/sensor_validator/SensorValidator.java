@@ -1,6 +1,6 @@
 package sensor_validator;
-import Simulator.sensors.LidarSensorData;
-import Simulator.sensors.WheelSensorData;
+import simulator.sensors.LidarSensorData;
+import simulator.sensors.WheelSensorData;
 
 import java.util.List;
 

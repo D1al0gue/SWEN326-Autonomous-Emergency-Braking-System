@@ -1,18 +1,25 @@
-package Simulator;
+package simulator;
 
-import Simulator.sensors.LidarSensorData;
-import Simulator.sensors.WheelSensorData;
+import simulator.sensors.LidarSensorData;
+import simulator.sensors.WheelSensorData;
+import sensor_validator.SensorValidator;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 public class AEBSSimulator {
     private static final int runs = 3;
+
+
+    private static final SensorValidator validator = new SensorValidator();
+
     public static void main(String[] args) throws InterruptedException {
         final CountDownLatch latch = new CountDownLatch(3 * runs);
 
+        // Generate Wheel & Lidar Data within params
         List<List<WheelSensorData>> wheelData = generateWheelSpeedData();
         List<List<LidarSensorData>> lidarData = generateLidarData();
 
@@ -36,7 +43,7 @@ public class AEBSSimulator {
             }
         }
 
-        // Create separate schedulers for each sensor type
+        // Separate schedulers for each sensor type
         ScheduledExecutorService radarScheduler = Executors.newScheduledThreadPool(1);
         ScheduledExecutorService cameraScheduler = Executors.newScheduledThreadPool(1);
         ScheduledExecutorService wheelScheduler = Executors.newScheduledThreadPool(1);
@@ -44,17 +51,33 @@ public class AEBSSimulator {
         ExecutorService processorPool = Executors.newFixedThreadPool(3);
 
         // Radar & Lidar (100ms)
-        scheduleSensorTask(radarScheduler, processorPool, "Radar/Lidar", 100, latch);
+        scheduleSensorTask(
+                radarScheduler,
+                processorPool,
+                "Radar/Lidar",
+                100,
+                latch,
+                lidarData,
+                validator::validateLidar
+        );
 
-        // Camera Systems (50ms)
-        scheduleSensorTask(cameraScheduler, processorPool, "Camera", 50, latch);
+        //TODO: Camera Systems (50ms)
+        // METHOD CALL: scheduleSensorTask(cameraScheduler, processorPool, "Camera", 50, latch, cameraData, validator::validateCamera);
 
         // Wheel Speed (10ms)
-        scheduleSensorTask(wheelScheduler, processorPool, "Wheel Speed", 10, latch);
+        scheduleSensorTask(
+                wheelScheduler,
+                processorPool,
+                "Wheel Speed",
+                10,
+                latch,
+                wheelData,
+                validator::validateWheel
+        );
 
         latch.await();
 
-        // Graceful shutdown
+        // Shutdown
         shutdownExecutor(radarScheduler, "Radar Scheduler");
         shutdownExecutor(cameraScheduler, "Camera Scheduler");
         shutdownExecutor(wheelScheduler, "Wheel Scheduler");
@@ -65,7 +88,7 @@ public class AEBSSimulator {
 
     // Generate wheel speed data
     private static List<List<WheelSensorData>> generateWheelSpeedData() {
-        int wheelsPerCar = 4; // or any number of wheel sensors you want per run
+        int wheelsPerCar = 4;
         List<List<WheelSensorData>> data = new ArrayList<>(runs);
         for (int i = 0; i < runs; i++) {
             List<WheelSensorData> sensors = new ArrayList<>(wheelsPerCar);
@@ -77,7 +100,6 @@ public class AEBSSimulator {
         }
         return data;
     }
-
 
     // Generate lidar data
     private static List<List<LidarSensorData>> generateLidarData() {
@@ -94,19 +116,40 @@ public class AEBSSimulator {
         return data;
     }
 
-    private static void scheduleSensorTask(ScheduledExecutorService scheduler, ExecutorService processorPool, String sensorName, int periodMs, CountDownLatch latch) {
+    /**
+     * Schedules periodic sensor data processing and validation tasks.
+     * <p>
+     * Method sets up a scheduled task that, at a fixed rate, retrieves sensor data for the current run,
+     * validates it using the provided validator, and submits the processing to a thread pool.
+     * Method is generic and can be used for any type of sensor data.
+     * </p>
+     *
+     * @param scheduler    the {@link ScheduledExecutorService} used to schedule the periodic task
+     * @param processorPool the {@link ExecutorService} used to process validation in parallel
+     * @param sensorName   a {@link String} representing the name of the sensor type (for logging)
+     * @param periodMs     the period in milliseconds between consecutive executions
+     * @param latch        a {@link CountDownLatch} to signal completion of each run
+     * @param sensorData   a {@link List} of {@link List}s, where each inner list contains sensor data for a run
+     * @param validator    a {@link Consumer} that accepts a list of sensor data and performs validation
+     * @param <T>          the type of sensor data being processed (e.g., WheelSensorData, LidarSensorData)
+     */
+    private static <T> void scheduleSensorTask(ScheduledExecutorService scheduler, ExecutorService processorPool, String sensorName, int periodMs, CountDownLatch latch, List<List<T>> sensorData, Consumer<List<T>> validator) {
         AtomicInteger counter = new AtomicInteger(0);
 
         scheduler.scheduleAtFixedRate(() -> {
-            int currentCount = counter.incrementAndGet();
-            if(currentCount > runs) return;
+            int currentCount = counter.getAndIncrement();
+            if (currentCount >= runs) return;
 
             long startTime = System.nanoTime();
             processorPool.execute(() -> {
-                // Simulate processing
-                long duration = (System.nanoTime() - startTime)/1_000_000;
-                System.out.printf("%s run #%d processed in %d ms%n",
-                                sensorName, currentCount, duration);
+                // Grab data for this run
+                List<T> currentData = sensorData.get(currentCount);
+
+                // Validate the data
+                validator.accept(currentData);
+
+                long duration = (System.nanoTime() - startTime) / 1_000_000;
+                System.out.printf("%s run #%d processed in %d ms%n", sensorName, currentCount + 1, duration);
                 latch.countDown();
             });
         }, 0, periodMs, TimeUnit.MILLISECONDS);
@@ -115,7 +158,7 @@ public class AEBSSimulator {
     private static void shutdownExecutor(ExecutorService executor, String name) {
         try {
             executor.shutdown();
-            if(!executor.awaitTermination(2, TimeUnit.SECONDS)) {
+            if (!executor.awaitTermination(2, TimeUnit.SECONDS)) {
                 executor.shutdownNow();
                 System.out.println("Shutting down sensor " + name + ".");
             }
