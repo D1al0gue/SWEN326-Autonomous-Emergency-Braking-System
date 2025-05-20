@@ -50,6 +50,17 @@ public class AEBSSimulator {
 
         ExecutorService processorPool = Executors.newFixedThreadPool(3);
 
+        // Wheel Speed (10ms)
+        scheduleSensorTask(
+                wheelScheduler,
+                processorPool,
+                "Wheel Speed",
+                10,
+                latch,
+                wheelData,
+                validator::validateWheel
+        );
+
         // Radar & Lidar (100ms)
         scheduleSensorTask(
                 radarScheduler,
@@ -63,17 +74,6 @@ public class AEBSSimulator {
 
         //TODO: Camera Systems (50ms)
         // METHOD CALL: scheduleSensorTask(cameraScheduler, processorPool, "Camera", 50, latch, cameraData, validator::validateCamera);
-
-        // Wheel Speed (10ms)
-        scheduleSensorTask(
-                wheelScheduler,
-                processorPool,
-                "Wheel Speed",
-                10,
-                latch,
-                wheelData,
-                validator::validateWheel
-        );
 
         latch.await();
 
@@ -91,9 +91,10 @@ public class AEBSSimulator {
         int wheelsPerCar = 4;
         List<List<WheelSensorData>> data = new ArrayList<>(runs);
         for (int i = 0; i < runs; i++) {
+            int baseRpm = ThreadLocalRandom.current().nextInt(1200, 1401); // high speed
             List<WheelSensorData> sensors = new ArrayList<>(wheelsPerCar);
             for (int j = 0; j < wheelsPerCar; j++) {
-                int rpm = ThreadLocalRandom.current().nextInt(1000, 3001);
+                int rpm = baseRpm + ThreadLocalRandom.current().nextInt(-5, 6); // small variation
                 sensors.add(new WheelSensorData(rpm));
             }
             data.add(sensors);
@@ -101,20 +102,37 @@ public class AEBSSimulator {
         return data;
     }
 
-    // Generate lidar data
     private static List<List<LidarSensorData>> generateLidarData() {
+        int lidarSensorsPerCar = 3;
         List<List<LidarSensorData>> data = new ArrayList<>(runs);
+
+        // Physics constants (for plausible stopping distance)
+        double minSpeed = 25.0; // m/s (~90 km/h)
+        double maxSpeed = 40.0; // m/s (~145 km/h)
+        double deceleration = 6.0; // m/s^2
+
         for (int i = 0; i < runs; i++) {
-            List<LidarSensorData> sensors = new ArrayList<>(3);
-            for (int j = 0; j < 3; j++) {
-                int distance = ThreadLocalRandom.current().nextInt(100, 2001);
-                int speed = ThreadLocalRandom.current().nextInt(-30, 31);
-                sensors.add(new LidarSensorData(distance, speed));
+            // Generate a plausible car speed for this run
+            double speedMps = ThreadLocalRandom.current().nextDouble(minSpeed, maxSpeed);
+            double stoppingDistance = (speedMps * speedMps) / (2 * deceleration);
+
+            // Generate a lidar distance close to the stopping distance (-10m to +10m)
+            double minDist = Math.max(1, stoppingDistance - 10);
+            double maxDist = stoppingDistance + 10;
+            int distance = (int) ThreadLocalRandom.current().nextDouble(minDist, maxDist);
+
+            // Generate a plausible object speed in km/h (-30 to +30 km/h)
+            int objectSpeedKmh = ThreadLocalRandom.current().nextInt(-30, 31);
+
+            List<LidarSensorData> sensors = new ArrayList<>(lidarSensorsPerCar);
+            for (int j = 0; j < lidarSensorsPerCar; j++) {
+                sensors.add(new LidarSensorData(distance, objectSpeedKmh));
             }
             data.add(sensors);
         }
         return data;
     }
+
 
     /**
      * Schedules periodic sensor data processing and validation tasks.
@@ -149,7 +167,7 @@ public class AEBSSimulator {
                 validator.accept(currentData);
 
                 long duration = (System.nanoTime() - startTime) / 1_000_000;
-                System.out.printf("%s run #%d processed in %d ms%n", sensorName, currentCount + 1, duration);
+                if (sensorName.equals("Radar/Lidar")) System.out.printf("%s run #%d processed in %d ms%n", sensorName, currentCount + 1, duration);
                 latch.countDown();
             });
         }, 0, periodMs, TimeUnit.MILLISECONDS);
