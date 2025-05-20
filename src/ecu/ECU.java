@@ -103,7 +103,6 @@ public class ECU {
 
     private void applyEmergencyBrake(double deceleration) {
         emergencyBrakeEngaged = true;
-
         // Used for logging
     }
 
