@@ -67,6 +67,11 @@ public class ECU {
         }
     }
 
+    private void applyEmergencyBrake(double deceleration) {
+        emergencyBrakeEngaged = true;
+        // Used for logging
+    }
+
     /**
      * Helper method to calculate average RPM from all wheel-speed sensors
      * @param wheelData the readings from all sensors
@@ -125,7 +130,7 @@ public class ECU {
     private double calculateTimeToCollision() {
 
         if (averageRelativeSpeed == 0) {
-            // No collision will ever occur
+            // No collision will ever occur as cars are moving same speed
             return Double.POSITIVE_INFINITY;
         }
 
@@ -155,10 +160,17 @@ public class ECU {
         return -currentSpeed / ttc;
     }
 
+    /*
+     Getters and setters for fields
+     */
     public List<LidarSensorData> getLidarData() {
         return lidarData;
     }
 
+    /**
+     * As the LiDAR data is the sensor which updates the least frequently, when it is updated the compute is triggered
+     * @param lidarData
+     */
     public void setLidarData(List<LidarSensorData> lidarData) {
         this.lidarData = lidarData;
         computeAEBS(lidarData, wheelSpeed, isDry);
@@ -186,12 +198,6 @@ public class ECU {
 
     public double getAverageRelativeSpeed() {
         return averageRelativeSpeed;
-    }
-
-
-    private void applyEmergencyBrake(double deceleration) {
-        emergencyBrakeEngaged = true;
-        // Used for logging
     }
 
 }
