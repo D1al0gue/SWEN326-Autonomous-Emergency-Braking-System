@@ -9,7 +9,7 @@ public class LogEntry {
     private final String message;
 
     public LogEntry(String level, String message) {
-        this.timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        this.timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS"));
         this.level = level;
         this.message = message;
     }
