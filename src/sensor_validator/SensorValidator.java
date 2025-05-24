@@ -11,12 +11,18 @@ public class SensorValidator {
     boolean isWet;
     List<LidarSensorData> processedLidar;
     List<WheelSensorData> processedWheel;
+    int valueOne;
+    int valueTwo;
+    boolean similarValuesFound = false;
+    int lidarSpeedMaxDiff = 20;
+    int lidarDistanceMaxDiff = 20;
+    final int WHEELMAXDIFF = 50;
 
-    public SensorValidator(ECU ecu){
+    public SensorValidator(){
         isWet = false;
         processedLidar = new ArrayList<>(3);
         processedWheel = new ArrayList<>(3);
-        this.ecu = ecu;
+        ecu = new ECU();
 
     }
 
@@ -30,7 +36,34 @@ public class SensorValidator {
 
     public void validateWheel(List<WheelSensorData> data){
         processedWheel.clear();
-        processedWheel.addAll(data);
+        similarValuesFound = false;
+
+        for (int i = 0; i < data.size(); i++) {
+            for (int j = 0; j < data.size(); j++) {
+                if (data.get(i) != data.get(j)
+                        && (data.get(i).rpm() + WHEELMAXDIFF > data.get(j).rpm()
+                        && data.get(i).rpm() - WHEELMAXDIFF < data.get(j).rpm() )){
+                    valueOne = i;
+                    valueTwo = j;
+                    similarValuesFound = true;
+                    break;
+                }
+            }
+            if (similarValuesFound) {
+                break;
+            }
+        }
+
+        for (int i = 0; i < data.size() ; i++) {
+            if (data.get(i).rpm() < (valueOne + valueTwo)/2 + WHEELMAXDIFF
+                    && data.get(i).rpm() > (valueOne + valueTwo)/2 - WHEELMAXDIFF){
+                processedWheel.add(data.get(i));
+            }
+
+        }
+
+
         ecu.computeAEBS(processedLidar, data, isWet);
     }
+
 }
