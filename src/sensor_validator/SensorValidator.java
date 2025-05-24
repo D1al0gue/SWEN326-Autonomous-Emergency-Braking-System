@@ -66,4 +66,12 @@ public class SensorValidator {
         ecu.computeAEBS(processedLidar, data, isWet);
     }
 
+    public void setWet(boolean n){
+        isWet = n;
+    }
+
+    public  boolean isWet(){
+        return isWet;
+    }
+
 }
