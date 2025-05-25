@@ -3,16 +3,20 @@ package logging;
 public class Logging {
     private static final CSVLogger logger = new CSVLogger(generateLogFilename());
 
+    public static void log(LogLevel level, String message) {
+        logger.log(level.name(), message);
+    }
+
     public static void info(String message) {
-        logger.log("INFO", message);
+        log(LogLevel.INFO, message);
     }
 
     public static void warning(String message) {
-        logger.log("WARNING", message);
+        log(LogLevel.WARNING, message);
     }
 
     public static void error(String message) {
-        logger.log("ERROR", message);
+        log(LogLevel.ERROR, message);
     }
 
     private static String generateLogFilename() {
