@@ -12,13 +12,14 @@ public class ECU {
     private static final double MAX_DECEL_WET = 5.5; // 0.56g in m/s^2
 
     /* Most common car tyre size is 205/55 R16.
-    /* R16 refers to a 16 inch rim (406.4 mm).
+    /* R16 refers to a 16-inch rim (406.4 mm).
     /* 205 is the width of the tyre in mm, 55 is the height but specified as the
     /* percentage of the width, i.e. the height is 55% of the width (112.75 mm).
     */
     private static final double WHEEL_DIAM = (406.4 + 112.75) / 1000; // divide by 1000 to get diameter in meters
 
     private boolean emergencyBrakeEngaged = false;
+    private boolean systemEnabled = true; //AEBS is ON by default
 
     private List<WheelSensorData> wheelSpeed;
     private List<LidarSensorData> lidarData;
@@ -42,16 +43,19 @@ public class ECU {
      * @param isDry the conditions of the road, affects the maximum deceleration of the vehicle. Obviously a massive simplification from the real world
      */
     public void computeAEBS(List<LidarSensorData> lidarData, List<WheelSensorData> wheelData, Boolean isDry) {
-
+        if (!systemEnabled) {
+            displayDriverAlert("AEBS is OFF. No automatic braking will occur.");
+            return;
+        }
         // Calculating average values
         this.averageRPM = calculateAverageRPM(wheelData);
         this.averageDistance = calculateAverageDistance(lidarData);
         this.averageRelativeSpeed = calculateAverageRelativeSpeed(lidarData);
 
         double vehicleSpeed = calculateVehicleSpeed();
-
         double objectSpeed = vehicleSpeed + averageRelativeSpeed;
         double ttc = calculateTimeToCollision();
+
         if (ttc < 0) System.out.println("Error in TTC calculation, TTC < 0. TTC: " + ttc);
 
         int ttcThreshold = isDry ? 2 : 5; // Changes TTC threshold depending on if it is wet or dry. As wet conditions have a lower maximum braking force, the threshold should be higher to allow to vehicle to stop in tim
@@ -65,6 +69,11 @@ public class ECU {
         } else {
             System.out.printf("No collision imminent, TTC: %.2f, Distance: %.2fm, Relative Speed: %.2fkm/h, Vehicle Speed: %.2fkm/h, Object Speed: %.2fkm/h\n", ttc, averageDistance, averageRelativeSpeed, vehicleSpeed, objectSpeed);
         }
+    }
+
+    private void applyEmergencyBrake(double deceleration) {
+        emergencyBrakeEngaged = true;
+        // Used for logging
     }
 
     /**
@@ -125,7 +134,7 @@ public class ECU {
     private double calculateTimeToCollision() {
 
         if (averageRelativeSpeed == 0) {
-            // No collision will ever occur
+            // No collision will ever occur as cars are moving same speed
             return Double.POSITIVE_INFINITY;
         }
 
@@ -155,10 +164,48 @@ public class ECU {
         return -currentSpeed / ttc;
     }
 
+
+    /**
+     * Displays a message to the driver, e.g., on dashboard or console.
+     */
+    public void displayDriverAlert(String message) {
+        System.out.println("[Driver Alert] " + message);
+    }
+
+    /**
+     * Enables AEBS system.
+     */
+    public void enableSystem() {
+        systemEnabled = true;
+        displayDriverAlert("AEBS has been ENABLED.");
+    }
+
+    /**
+     * Disables AEBS system.
+     */
+    public void disableSystem() {
+        systemEnabled = false;
+        displayDriverAlert("AEBS has been DISABLED.");
+    }
+
+    /**
+     * Returns whether AEBS is currently enabled.
+     */
+    public boolean isSystemEnabled() {
+        return systemEnabled;
+    }
+
+    /*
+     Getters and setters for fields
+     */
     public List<LidarSensorData> getLidarData() {
         return lidarData;
     }
 
+    /**
+     * As the LiDAR data is the sensor which updates the least frequently, when it is updated the compute is triggered
+     * @param lidarData
+     */
     public void setLidarData(List<LidarSensorData> lidarData) {
         this.lidarData = lidarData;
         computeAEBS(lidarData, wheelSpeed, isDry);
@@ -186,12 +233,6 @@ public class ECU {
 
     public double getAverageRelativeSpeed() {
         return averageRelativeSpeed;
-    }
-
-
-    private void applyEmergencyBrake(double deceleration) {
-        emergencyBrakeEngaged = true;
-        // Used for logging
     }
 
 }
