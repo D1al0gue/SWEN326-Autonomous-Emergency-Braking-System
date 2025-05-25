@@ -1,7 +1,7 @@
-package ecu;
+package edu.rit.swen326.ecu;
 
-import simulator.sensors.LidarSensorData;
-import simulator.sensors.WheelSensorData;
+import edu.rit.swen326.simulator.sensors.LidarSensorData;
+import edu.rit.swen326.simulator.sensors.WheelSensorData;
 
 import java.util.List;
 
@@ -233,6 +233,10 @@ public class ECU {
 
     public double getAverageRelativeSpeed() {
         return averageRelativeSpeed;
+    }
+
+    public boolean isEmergencyBrakeEngaged() {
+        return emergencyBrakeEngaged;
     }
 
 }
