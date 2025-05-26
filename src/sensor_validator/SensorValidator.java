@@ -5,6 +5,7 @@ import simulator.sensors.WheelSensorData;
 
 import java.util.ArrayList;
 import java.util.List;
+import logging.Logging;
 
 
 /** Class that calls the ecu and validates sensor data
@@ -32,7 +33,7 @@ public class SensorValidator {
         processedLidar = new ArrayList<>(3);
         processedWheel = new ArrayList<>(4);
         ecu = new ECU();
-
+        Logging.info("Sensor validator created");
     }
 
     /** Function that validates that Lidar speed and distance are within a certain margin of each other
@@ -78,10 +79,15 @@ public class SensorValidator {
 
                 ) {
                     processedLidar.add(data.get(i));
+                } else{
+                    Logging.warning("Invalid lidar data found");
                 }
 
             }
             ecu.computeAEBS(processedLidar, processedWheel, isWet);
+        } else {
+            Logging.error("Multiple Lidar sensor failure, unable to produce a viable result");
+            ecu.displayDriverAlert("Lidar sensor failure, AEBS no longer operational");
         }
 
     }
@@ -119,10 +125,15 @@ public class SensorValidator {
                 if (data.get(i).rpm() < (valueOne + valueTwo) / 2 + WHEELMAXDIFF
                         && data.get(i).rpm() > (valueOne + valueTwo) / 2 - WHEELMAXDIFF) {
                     processedWheel.add(data.get(i));
+                } else{
+                    Logging.warning("Invalid wheel data found");
                 }
 
             }
             ecu.computeAEBS(processedLidar, processedWheel, isWet);
+        } else{
+            Logging.error("Multiple wheel sensor failure, unable to produce a viable result");
+            ecu.displayDriverAlert("Wheel Sensor failure, AEBS no longer operational");
         }
 
         // Log sensor fail here
