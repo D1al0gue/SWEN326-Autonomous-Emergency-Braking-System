@@ -2,10 +2,10 @@ package edu.rit.swen326.sensor_validator;
 import edu.rit.swen326.ecu.ECU;
 import edu.rit.swen326.simulator.sensors.LidarSensorData;
 import edu.rit.swen326.simulator.sensors.WheelSensorData;
+import edu.rit.swen326.logging.Logging;
 
 import java.util.ArrayList;
 import java.util.List;
-import logging.Logging;
 
 
 /** Class that calls the ecu and validates sensor data

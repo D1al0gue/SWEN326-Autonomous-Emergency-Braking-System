@@ -2,7 +2,7 @@ package edu.rit.swen326.ecu;
 
 import edu.rit.swen326.simulator.sensors.LidarSensorData;
 import edu.rit.swen326.simulator.sensors.WheelSensorData;
-import logging.Logging;
+import edu.rit.swen326.logging.Logging;
 
 import java.util.List;
 
