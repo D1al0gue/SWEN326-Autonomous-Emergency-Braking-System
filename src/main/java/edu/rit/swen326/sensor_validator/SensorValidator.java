@@ -1,11 +1,11 @@
-package sensor_validator;
-import ecu.ECU;
-import simulator.sensors.LidarSensorData;
-import simulator.sensors.WheelSensorData;
+package edu.rit.swen326.sensor_validator;
+import edu.rit.swen326.ecu.ECU;
+import edu.rit.swen326.simulator.sensors.LidarSensorData;
+import edu.rit.swen326.simulator.sensors.WheelSensorData;
+import edu.rit.swen326.logging.Logging;
 
 import java.util.ArrayList;
 import java.util.List;
-import logging.Logging;
 
 
 /** Class that calls the ecu and validates sensor data
@@ -20,6 +20,9 @@ public class SensorValidator {
     int valueTwo;
     int valueThree;
     int valueFour;
+    boolean lidarSimilarValuesFound = false;
+    boolean wheelSimilarValuesFound = false;
+    @Deprecated
     boolean similarValuesFound = false;
     int LIDARSPEEDMAXDIFF = 20;
     int LIDARDISTANCEMAXDIFF = 20;
@@ -42,13 +45,12 @@ public class SensorValidator {
      * @param data List consisting of data from each sensor to be validated
      * */
     public void validateLidar(List<LidarSensorData> data){
-
         processedLidar.clear();
         assert(data.size() <=3);
         for (int i = 0; i < data.size(); i++) {
             assert(data.get(i) != null);
         }
-
+        lidarSimilarValuesFound = false;
         similarValuesFound = false;
         for (int i = 0; i < data.size(); i++) {
             for (int j = 0; j < data.size(); j++) {
@@ -61,35 +63,31 @@ public class SensorValidator {
                     valueTwo = data.get(j).distance();
                     valueThree = data.get(i).speed();
                     valueFour = data.get(j).speed();
-                    similarValuesFound = true;
+                    lidarSimilarValuesFound = true;
                     break;
                 }
             }
-            if (similarValuesFound) {
+            if (lidarSimilarValuesFound) {
                 break;
             }
         }
-
-        if (similarValuesFound) {
+        if (lidarSimilarValuesFound) {
             for (int i = 0; i < data.size(); i++) {
                 if (data.get(i).distance() < (valueOne + valueTwo) / 2 + LIDARDISTANCEMAXDIFF
                         && data.get(i).distance() > (valueOne + valueTwo) / 2 - LIDARDISTANCEMAXDIFF
                         && data.get(i).speed() < (valueThree + valueFour) / 2 + LIDARSPEEDMAXDIFF
                         && data.get(i).speed() > (valueThree + valueFour) / 2 - LIDARSPEEDMAXDIFF
-
                 ) {
                     processedLidar.add(data.get(i));
                 } else{
                     Logging.warning("Invalid lidar data found");
                 }
-
             }
             ecu.computeAEBS(processedLidar, processedWheel, isWet);
         } else {
             Logging.error("Multiple Lidar sensor failure, unable to produce a viable result");
             ecu.displayDriverAlert("Lidar sensor failure, AEBS no longer operational");
         }
-
     }
 
     /** Function that validates the wheel speed values being in agreement before
@@ -102,8 +100,7 @@ public class SensorValidator {
             assert(data.get(i) != null);
         }
         processedWheel.clear();
-        similarValuesFound = false;
-
+        wheelSimilarValuesFound = false;
         for (int i = 0; i < data.size(); i++) {
             for (int j = 0; j < data.size(); j++) {
                 if (data.get(i) != data.get(j)
@@ -111,16 +108,15 @@ public class SensorValidator {
                         && data.get(i).rpm() - WHEELMAXDIFF < data.get(j).rpm() )){
                     valueOne = data.get(i).rpm();
                     valueTwo = data.get(j).rpm();
-                    similarValuesFound = true;
+                    wheelSimilarValuesFound = true;
                     break;
                 }
             }
-            if (similarValuesFound) {
+            if (wheelSimilarValuesFound) {
                 break;
             }
         }
-
-        if (similarValuesFound) {
+        if (wheelSimilarValuesFound) {
             for (int i = 0; i < data.size(); i++) {
                 if (data.get(i).rpm() < (valueOne + valueTwo) / 2 + WHEELMAXDIFF
                         && data.get(i).rpm() > (valueOne + valueTwo) / 2 - WHEELMAXDIFF) {
@@ -128,14 +124,12 @@ public class SensorValidator {
                 } else{
                     Logging.warning("Invalid wheel data found");
                 }
-
             }
             ecu.computeAEBS(processedLidar, processedWheel, isWet);
         } else{
             Logging.error("Multiple wheel sensor failure, unable to produce a viable result");
             ecu.displayDriverAlert("Wheel Sensor failure, AEBS no longer operational");
         }
-
         // Log sensor fail here
     }
 
@@ -153,6 +147,23 @@ public class SensorValidator {
      */
     public boolean isWet(){
         return isWet;
+    }
+
+    public List<LidarSensorData> getProcessedLidar() {
+        return processedLidar;
+    }
+    public List<WheelSensorData> getProcessedWheel() {
+        return processedWheel;
+    }
+    public boolean isLidarSimilarValuesFound() {
+        return lidarSimilarValuesFound;
+    }
+    public boolean isWheelSimilarValuesFound() {
+        return wheelSimilarValuesFound;
+    }
+    @Deprecated
+    public boolean isSimilarValuesFound() {
+        return lidarSimilarValuesFound || wheelSimilarValuesFound;
     }
 
 }

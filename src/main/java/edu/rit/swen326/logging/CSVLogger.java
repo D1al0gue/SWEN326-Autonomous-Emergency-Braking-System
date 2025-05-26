@@ -1,4 +1,4 @@
-package logging;
+package edu.rit.swen326.logging;
 
 import java.io.BufferedWriter;
 import java.io.FileWriter;
