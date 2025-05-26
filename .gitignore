@@ -40,3 +40,4 @@ build/
 *.csv
 !**/src/main/resources/logs/
 !**/src/test/resources/logs/
+!src/test/resources/test_logs/*.csv
