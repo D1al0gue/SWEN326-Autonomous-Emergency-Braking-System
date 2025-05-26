@@ -65,11 +65,11 @@ public class ECU {
         if(ttc < ttcThreshold) { // TTC is less than 2 seconds, collision is imminent
             double requiredDeceleration = calculateRequiredDeceleration(vehicleSpeed, ttc);
             double maxDecel = isDry ? MAX_DECEL_DRY : MAX_DECEL_WET;
-            Logging.info(String.format("Collision imminent, TTC: %.2fs, Required deceleration: %.2fm/s^2, Distance: %.2fm, Relative Speed: %.2fkm/h, Vehicle Speed: %.2fkm/h, Object Speed: %.2fkm/h\n", ttc, requiredDeceleration, averageDistance, averageRelativeSpeed, vehicleSpeed, objectSpeed));
+            Logging.info(String.format("Collision imminent, TTC: %.2fs, Required deceleration: %.2fm/s^2, Distance: %.2fm, Relative Speed: %.2fkm/h, Vehicle Speed: %.2fkm/h, Object Speed: %.2fkm/h", ttc, requiredDeceleration, averageDistance, averageRelativeSpeed, vehicleSpeed, objectSpeed));
             displayDriverAlert("Collision Imminent! Braking will occur.");
             applyEmergencyBrake(Math.min(requiredDeceleration, maxDecel)); // If the required deceleration is less than the max, use that instead
         } else {
-            Logging.info(String.format("No collision imminent, TTC: %.2f, Distance: %.2fm, Relative Speed: %.2fkm/h, Vehicle Speed: %.2fkm/h, Object Speed: %.2fkm/h\n", ttc, averageDistance, averageRelativeSpeed, vehicleSpeed, objectSpeed));
+            Logging.info(String.format("No collision imminent, TTC: %.2f, Distance: %.2fm, Relative Speed: %.2fkm/h, Vehicle Speed: %.2fkm/h, Object Speed: %.2fkm/h", ttc, averageDistance, averageRelativeSpeed, vehicleSpeed, objectSpeed));
         }
     }
 
@@ -172,6 +172,7 @@ public class ECU {
      */
     public void displayDriverAlert(String message) {
         System.out.println("[Driver Alert] " + message);
+        Logging.info(String.format("[Driver Alert] %s", message));
     }
 
     /**
