@@ -18,7 +18,7 @@ public class AEBSSimulator {
 
     public static void main(String[] args) {
         // Generate sensor data
-        List<List<WheelSensorData>> wheelData = generateWheelSpeedData();
+        List<Pair<List<WheelSensorData>, Boolean>> wheelData = generateWheelSpeedData();
         List<List<LidarSensorData>> lidarData = generateLidarData();
 
         // Print sensor data
@@ -33,7 +33,9 @@ public class AEBSSimulator {
         scheduler.scheduleAtFixedRate(() -> {
             int run = currentRun.get();
             if (run < TOTAL_RUNS) {
-                validator.validateWheel(wheelData.get(run));
+                Pair<List<WheelSensorData>, Boolean> pair = wheelData.get(run);
+                validator.setWet(pair.getRight());
+                validator.validateWheel(pair.getLeft());
             }
         }, 0, 10, TimeUnit.MILLISECONDS);
 
@@ -57,13 +59,13 @@ public class AEBSSimulator {
         }
     }
 
-    private static void printWheelData(List<List<WheelSensorData>> wheelData) {
+    private static void printWheelData(List<Pair<List<WheelSensorData>, Boolean>> wheelData) {
         System.out.println("Wheel Speed Sensor Data:");
         for (int i = 0; i < wheelData.size(); i++) {
             System.out.printf("Run #%d:%n", i + 1);
-            List<WheelSensorData> sensors = wheelData.get(i);
+            List<WheelSensorData> sensors = wheelData.get(i).getLeft();
             for (int j = 0; j < sensors.size(); j++) {
-                System.out.printf("  Wheel Sensor #%d: %s%n", j + 1, sensors.get(j));
+                System.out.printf("  Wheel Sensor #%d: %s%n", j + 1, sensors.get(j) + " (Dry: " + wheelData.get(i).getRight() + ")");
             }
         }
     }
@@ -80,8 +82,8 @@ public class AEBSSimulator {
     }
 
     // Generate wheel speed data
-    private static List<List<WheelSensorData>> generateWheelSpeedData() {
-        List<List<WheelSensorData>> data = new ArrayList<>(TOTAL_RUNS);
+    private static List<Pair<List<WheelSensorData>, Boolean>> generateWheelSpeedData() {
+        List<Pair<List<WheelSensorData>, Boolean>> data = new ArrayList<>(TOTAL_RUNS);
         for (int i = 0; i < TOTAL_RUNS; i++) {
             int baseRpm = ThreadLocalRandom.current().nextInt(1200, 1401);
             List<WheelSensorData> sensors = new ArrayList<>(WHEELS_PER_CAR);
@@ -89,7 +91,8 @@ public class AEBSSimulator {
                 int rpm = baseRpm + ThreadLocalRandom.current().nextInt(-5, 6);
                 sensors.add(new WheelSensorData(rpm));
             }
-            data.add(sensors);
+            boolean randomFlag = ThreadLocalRandom.current().nextBoolean(); // 50% chance
+            data.add(Pair.of(sensors, randomFlag));
         }
         return data;
     }
@@ -98,7 +101,7 @@ public class AEBSSimulator {
     private static List<List<LidarSensorData>> generateLidarData() {
         List<List<LidarSensorData>> data = new ArrayList<>(TOTAL_RUNS);
 
-        // Physics constants (for plausible stopping distance)
+        // Physics constants (for stopping distance)
         double minSpeed = 25.0; // m/s (~90 km/h)
         double maxSpeed = 40.0; // m/s (~145 km/h)
         double deceleration = 6.0; // m/s^2
@@ -120,5 +123,27 @@ public class AEBSSimulator {
             data.add(sensors);
         }
         return data;
+    }
+}
+
+class Pair<Left, Right> {
+    private final Left left;
+    private final Right right;
+
+    public static <Left, Right> Pair<Left, Right> of(Left left, Right right) {
+        return new Pair<>(left, right);
+    }
+
+    private Pair(Left left, Right right) {
+        this.left = left;
+        this.right = right;
+    }
+
+    public Left getLeft() {
+        return this.left;
+    }
+
+    public Right getRight() {
+        return this.right;
     }
 }
