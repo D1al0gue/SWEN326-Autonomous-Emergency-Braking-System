@@ -1,5 +1,6 @@
 package simulator;
 
+import logging.Logging;
 import simulator.sensors.LidarSensorData;
 import simulator.sensors.WheelSensorData;
 import sensor_validator.SensorValidator;
@@ -60,23 +61,23 @@ public class AEBSSimulator {
     }
 
     private static void printWheelData(List<Pair<List<WheelSensorData>, Boolean>> wheelData) {
-        System.out.println("Wheel Speed Sensor Data:");
+        Logging.info("Wheel Speed Sensor Data:");
         for (int i = 0; i < wheelData.size(); i++) {
-            System.out.printf("Run #%d:%n", i + 1);
+            Logging.info("Run #" + (i + 1));
             List<WheelSensorData> sensors = wheelData.get(i).getLeft();
             for (int j = 0; j < sensors.size(); j++) {
-                System.out.printf("  Wheel Sensor #%d: %s%n", j + 1, sensors.get(j) + " (Dry: " + wheelData.get(i).getRight() + ")");
+                Logging.info("  Wheel Sensor #" + (j + 1) + ": " + sensors.get(j) + " (Dry: " + wheelData.get(i).getRight() + ")");
             }
         }
     }
 
     private static void printLidarData(List<List<LidarSensorData>> lidarData) {
-        System.out.println("Lidar Sensor Data:");
+        Logging.info("Lidar Sensor Data:");
         for (int i = 0; i < lidarData.size(); i++) {
-            System.out.printf("Run #%d:%n", i + 1);
+            Logging.info("Run #" + (i + 1));
             List<LidarSensorData> sensors = lidarData.get(i);
             for (int j = 0; j < sensors.size(); j++) {
-                System.out.printf("  Lidar Sensor #%d: %s%n", j + 1, sensors.get(j));
+                Logging.info("  Lidar Sensor #" + (j + 1) + ": " + sensors.get(j));
             }
         }
     }
